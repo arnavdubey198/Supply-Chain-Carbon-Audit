@@ -1,0 +1,7 @@
+database/*.db
+database/*.db-journal
+database/*.db-wal
+database/*.db-shm
+__pycache__/
+*.py[cod]
+.vscode/
