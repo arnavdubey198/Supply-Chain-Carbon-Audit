@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carbon Audit &amp; Logistics Matrix</title>
+<style>
+:root{--ink:#0f2c3c;--tide:#0e7c86;--paper:#eef3f2;--card:#fff;--line:#d3dfdc;--mute:#5b7480;--bad:#b4401b;--good:#2f8f5b;
+--road:#8a6d3b;--rail:#2f8f5b;--sea:#1f6fb2;--air:#c2410c;
+--sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:ui-monospace,Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 var(--sans);color:var(--ink);background:var(--paper);display:flex;min-height:100vh}
+nav{width:230px;background:var(--ink);color:#d7e6e8;padding:22px 14px;position:sticky;top:0;height:100vh;flex-shrink:0}
+nav h1{font-size:17px;line-height:1.25;margin:0 8px 4px;color:#fff;font-weight:600}
+nav p{margin:0 8px 22px;font-size:12.5px;color:#8fb0b6}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:9px 10px;border-radius:6px;cursor:pointer;margin-bottom:2px}
+nav button:hover{background:#17435a}
+nav button[aria-current=page]{background:var(--tide);color:#fff}
+nav .reset{margin-top:26px;font-size:13px;color:#8fb0b6}
+main{flex:1;padding:28px 34px;max-width:1150px;min-width:0}
+h2{font-size:24px;margin:0 0 4px;font-weight:600}
+.sub{color:var(--mute);margin:0 0 22px;max-width:70ch}
+h3{font-size:16px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:18px}
+.grid{display:grid;gap:18px}.g2{grid-template-columns:1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+.stat b{display:block;font-size:30px;font-weight:600;line-height:1.1}.stat span{color:var(--mute);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #b9cac7;border-radius:6px;font:inherit;background:#fff;color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+button.btn{background:var(--tide);color:#fff;border:0;padding:9px 16px;border-radius:6px;font:inherit;font-weight:600;cursor:pointer}
+button.btn:hover{background:#0a666e}
+button.link{background:none;border:0;color:var(--bad);cursor:pointer;font:inherit;padding:0}
+:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+.bar{height:12px;background:#e3ecea;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}
+.mode{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;font-size:12px}
+.m-Road{background:var(--road)}.m-Rail{background:var(--rail)}.m-Sea{background:var(--sea)}.m-Air{background:var(--air)}
+.tag{padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.LOADED{background:#d8f0e2;color:#1d6b40}.REJECTED{background:#f8ddd3;color:#8f2f10}.PENDING{background:#eee;color:#555}
+.msg{padding:10px 12px;border-radius:6px;margin:10px 0;font-size:14px}.msg.ok{background:#d8f0e2}.msg.err{background:#f8ddd3}
+pre,code{font-family:var(--mono);font-size:13px}
+pre{background:#0f2c3c;color:#cfe7e9;padding:12px;border-radius:6px;overflow:auto;margin:6px 0 12px}
+.best{background:#e5f4ee}.score{display:grid;grid-template-columns:70px 1fr;gap:8px;align-items:center}
+.legs td{font-size:13px;color:#33505c;border-bottom:1px dashed var(--line)}
+.scroll{overflow-x:auto}
+details{margin-bottom:8px}summary{cursor:pointer;font-weight:600}
+@media(max-width:860px){body{display:block}nav{width:auto;height:auto;position:static;display:flex;flex-wrap:wrap;gap:4px;padding:12px}nav h1,nav p,nav .reset{display:none}nav button{width:auto}
+main{padding:18px}.g2,.g4{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <h1>Carbon Audit &amp; Logistics Matrix</h1>
+  <p>Scope 3 freight emissions, live from the database</p>
+  <button data-p="overview">Overview</button>
+  <button data-p="shipments">Shipments &amp; legs</button>
+  <button data-p="ingest">Telemetry intake</button>
+  <button data-p="matrix">Route matrix</button>
+  <button data-p="lab">Database lab</button>
+  <button class="reset" id="reset">Reset demo data</button>
+</nav>
+<main id="view" tabindex="-1"></main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = (n, d = 1) => Number(n).toLocaleString(undefined, {maximumFractionDigits: d});
+const modeTag = m => `<span class="mode m-${esc(m)}">${esc(m)}</span>`;
+let LK = {};
+
+async function api(path, opts) {
+  const r = await fetch("/api/" + path, opts && {method: opts.method, headers: {"Content-Type": "application/json"}, body: opts.body && JSON.stringify(opts.body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "Request failed");
+  return j;
+}
+const note = (el, text, ok) => el.innerHTML = `<div class="msg ${ok ? "ok" : "err"}" role="status">${esc(text)}</div>`;
+const opts = (list, id, label) => list.map(x => `<option value="${x[id]}">${esc(typeof label === "function" ? label(x) : x[label])}</option>`).join("");
+
+const pages = {
+async overview() {
+  const d = await api("dashboard"), max = Math.max(...d.modes.map(m => m.co2e_kg), 1);
+  return `<h2>Overview</h2><p class="sub">Every transit leg is priced in CO₂e the moment it is saved. These totals update without any batch job.</p>
+  <div class="grid g4">
+    <div class="card stat"><b>${fmt(d.totals.co2e / 1000, 2)} t</b><span>Total Scope 3 CO₂e</span></div>
+    <div class="card stat"><b>${d.shipments}</b><span>Shipments tracked</span></div>
+    <div class="card stat"><b>${d.totals.legs}</b><span>Transit legs audited</span></div>
+    <div class="card stat"><b>${d.modes.length}</b><span>Transport modes in use</span></div>
+  </div>
+  <div class="grid g2">
+   <div class="card"><h3>Emissions by transport mode</h3>
+    ${d.modes.map(m => `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between">${modeTag(m.transport_mode)}<span>${fmt(m.co2e_kg)} kg · ${m.g_per_tkm} g/t-km</span></div>
+    <div class="bar"><i class="m-${esc(m.transport_mode)}" style="width:${m.co2e_kg / max * 100}%"></i></div></div>`).join("")}</div>
+   <div class="card"><h3>Scope 3 total per customer</h3><table><tr><th>Customer</th><th class="n">kg CO₂e</th><th class="n">Legs</th></tr>
+    ${d.customers.map(c => `<tr><td>${esc(c.customer_name)}</td><td class="n">${fmt(c.total_co2e_kg)}</td><td class="n">${c.leg_count}</td></tr>`).join("")}</table>
+    <p class="sub" style="margin:10px 0 0;font-size:13px">Read from the trigger-maintained summary table.</p></div>
+  </div>
+  <div class="card"><h3>Latest audit trail</h3><table><tr><th>Time</th><th>Event</th><th>Detail</th></tr>
+   ${d.audit.map(a => `<tr><td>${esc(a.logged_at)}</td><td>${esc(a.event)}</td><td>${esc(a.detail)}</td></tr>`).join("")}</table></div>`;
+},
+
+async shipments() {
+  const s = await api("shipments");
+  return `<h2>Shipments &amp; legs</h2><p class="sub">Create a shipment, add legs, and watch the database calculate emissions. Deleting a shipment removes its legs and emissions automatically.</p>
+  <div class="grid g2">
+   <form class="card" id="fShip"><h3>New shipment</h3>
+    <label>Customer<select name="customer_id">${opts(LK.customers, "customer_id", "customer_name")}</select></label>
+    <div class="row"><label>Origin<input name="origin" required placeholder="Shanghai"></label><label>Destination<input name="destination" required placeholder="Rotterdam"></label></div>
+    <label>Total weight (tonnes)<input name="total_weight_tonnes" type="number" step="any" required></label>
+    <button class="btn">Create shipment</button><div class="out"></div></form>
+   <form class="card" id="fLeg"><h3>Add transit leg</h3>
+    <label>Shipment<select name="shipment_id">${opts(s, "shipment_id", x => `#${x.shipment_id} ${x.origin} → ${x.destination}`)}</select></label>
+    <label>Carrier<select name="carrier_id">${opts(LK.carriers, "carrier_id", x => `${x.carrier_name} (${x.transport_mode}, ${x.fuel_type})`)}</select></label>
+    <div class="row"><label>Distance (km)<input name="distance_km" type="number" step="any" required></label><label>Payload (tonnes)<input name="payload_tonnes" type="number" step="any" required></label></div>
+    <button class="btn">Add leg</button><div class="out"></div></form>
+  </div>
+  ${s.map(x => `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <h3>#${x.shipment_id} ${esc(x.origin)} → ${esc(x.destination)} <span style="font-weight:400;color:var(--mute)">· ${esc(x.customer_name)} · ${x.total_weight_tonnes} t</span></h3>
+    <span><b>${fmt(x.co2e_kg)} kg CO₂e</b> &nbsp; <button class="link" data-del="shipments/${x.shipment_id}">Delete shipment</button></span></div>
+    <div class="scroll"><table class="legs"><tr><th>Leg</th><th>Carrier</th><th>Mode</th><th class="n">km</th><th class="n">Tonnes</th><th class="n">kg CO₂e</th><th></th></tr>
+    ${x.legs.map(l => `<tr><td>${l.leg_id}</td><td>${esc(l.carrier_name)}</td><td>${modeTag(l.transport_mode)} ${esc(l.fuel_type)}</td><td class="n">${fmt(l.distance_km)}</td><td class="n">${fmt(l.payload_tonnes, 3)}</td><td class="n">${fmt(l.co2e_kg)}</td><td><button class="link" data-del="legs/${l.leg_id}">Remove</button></td></tr>`).join("") || `<tr><td colspan="7">No legs yet. Add one above.</td></tr>`}
+    </table></div></div>`).join("")}`;
+},
+
+async ingest() {
+  const st = await api("staging"), sh = await api("shipments");
+  return `<h2>Telemetry intake</h2><p class="sub">Raw feeds arrive in mixed units and sometimes with gaps. They land in a staging table, and the database validates, converts to km and tonnes, and loads clean legs.</p>
+  <form class="card" id="fIng"><h3>Submit a telemetry record</h3>
+   <div class="row"><label>Shipment<select name="shipment_id">${opts(sh, "shipment_id", x => `#${x.shipment_id} ${x.origin} → ${x.destination}`)}</select></label>
+   <label>Carrier<select name="carrier_id">${opts(LK.carriers, "carrier_id", "carrier_name")}</select></label></div>
+   <div class="row"><label>Distance<input name="distance" type="number" step="any" placeholder="leave empty to test rejection"></label>
+   <label>Distance unit<select name="distance_unit"><option value="km">kilometres</option><option value="mi">miles</option><option value="nmi">nautical miles</option></select></label>
+   <label>Payload<input name="payload" type="number" step="any"></label>
+   <label>Payload unit<select name="payload_unit"><option value="t">tonnes</option><option value="kg">kilograms</option><option value="lb">pounds</option></select></label></div>
+   <button class="btn">Send to staging</button><div class="out"></div></form>
+  <div class="card"><h3>Staging table</h3><div class="scroll"><table><tr><th>ID</th><th>Shipment</th><th>Carrier</th><th>Distance</th><th>Payload</th><th>Status</th><th>Reason</th></tr>
+  ${st.map(r => `<tr><td>${r.stage_id}</td><td>${r.shipment_id}</td><td>${r.carrier_id}</td><td>${r.distance ?? "—"} ${esc(r.distance_unit)}</td><td>${r.payload ?? "—"} ${esc(r.payload_unit)}</td><td><span class="tag ${r.status}">${r.status}</span></td><td>${esc(r.reason || "")}</td></tr>`).join("") || `<tr><td colspan="7">Nothing received yet.</td></tr>`}</table></div></div>`;
+},
+
+async matrix() {
+  return `<h2>Route matrix</h2><p class="sub">Pick a lane and set what matters. Each route is scored 0–10 on normalised cost, lead time and CO₂e. Lower is better.</p>
+  <div class="card"><div class="row">
+   <label>Lane<select id="lane">${LK.lanes.map((l, i) => `<option value="${i}">${esc(l.origin)} → ${esc(l.destination)}</option>`).join("")}</select></label>
+   <label>Cost weight: <b id="v1">1</b><input id="w1" type="range" min="0" max="5" step="0.5" value="1"></label>
+   <label>Time weight: <b id="v2">1</b><input id="w2" type="range" min="0" max="5" step="0.5" value="1"></label>
+   <label>Carbon weight: <b id="v3">1</b><input id="w3" type="range" min="0" max="5" step="0.5" value="1"></label></div></div>
+  <div class="card scroll" id="mx"></div>
+  <pre>Score = 10 × (w1·norm(cost) + w2·norm(time) + w3·norm(CO₂e))      weights are normalised to sum to 1</pre>`;
+},
+
+async lab() {
+  const e = await api("explain");
+  const groups = ["table", "view", "index", "trigger"].map(t => `<details><summary>${t}s (${e.schema.filter(x => x.type === t).length})</summary>${e.schema.filter(x => x.type === t).map(x => `<code>${esc(x.name)}</code> on ${esc(x.tbl_name)}<br>`).join("")}</details>`).join("");
+  return `<h2>Database lab</h2><p class="sub">See how the database does the work: query plans, schema objects and a read-only SQL console.</p>
+  <div class="grid g2"><div class="card"><h3>Lane lookup with composite B-Tree index</h3><pre>${esc(e.with_index.join("\n"))}</pre>
+   <h3>Same query forced to skip the index</h3><pre>${esc(e.without_index.join("\n"))}</pre></div>
+   <div class="card"><h3>Schema objects</h3>${groups}</div></div>
+  <div class="card"><h3>SQL console (SELECT only)</h3>
+   <textarea id="sql" rows="4" spellcheck="false">SELECT customer_name, transport_mode, ROUND(SUM(co2e_kg),1) AS kg\nFROM v_leg_report GROUP BY 1, 2 ORDER BY kg DESC</textarea>
+   <p><button class="btn" id="run">Run query</button></p><div id="sqlout"></div></div>`;
+}};
+
+async function show(p) {
+  document.querySelectorAll("nav button[data-p]").forEach(b => b.dataset.p === p ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  LK = await api("lookups");
+  $("#view").innerHTML = await pages[p]();
+  location.hash = p;
+  wire(p);
+}
+
+function wire(p) {
+  const post = (sel, path, after) => { const f = $(sel); if (!f) return;
+    f.onsubmit = async ev => { ev.preventDefault(); const out = f.querySelector(".out");
+      try { const r = await api(path, {method: "POST", body: Object.fromEntries(new FormData(f))}); await after(r, out); }
+      catch (err) { note(out, err.message, false); } }; };
+  post("#fShip", "shipments", () => show("shipments"));
+  post("#fLeg", "legs", () => show("shipments"));
+  post("#fIng", "ingest", async r => { await show("ingest"); note($("#fIng .out"), r.status === "LOADED" ? "Record validated, converted and loaded as a transit leg." : "Record rejected: " + r.reason, r.status === "LOADED"); });
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (confirm("Delete this record and everything that depends on it?")) { await api(b.dataset.del, {method: "DELETE"}); show(p); } });
+  if (p === "matrix") {
+    const run = async () => { const l = LK.lanes[$("#lane").value]; [1, 2, 3].forEach(i => $("#v" + i).textContent = $("#w" + i).value);
+      const r = await api(`matrix?origin=${encodeURIComponent(l.origin)}&destination=${encodeURIComponent(l.destination)}&w1=${$("#w1").value}&w2=${$("#w2").value}&w3=${$("#w3").value}`);
+      $("#mx").innerHTML = `<table><tr><th>Route</th><th>Primary mode</th><th class="n">Cost</th><th class="n">Lead time</th><th class="n">CO₂e (kg)</th><th>Score</th></tr>
+      ${r.map((x, i) => `<tr class="${i ? "" : "best"}"><td>${x.route_id}${i ? "" : " <b>(best)</b>"}</td><td>${esc(x.primary_mode)}</td><td class="n">$${fmt(x.cost_usd, 0)}</td><td class="n">${fmt(x.lead_time_hrs, 0)} h</td><td class="n">${fmt(x.co2e_kg, 0)}</td>
+      <td><div class="score"><b>${x.score}</b><div class="bar"><i style="width:${x.score * 10}%;background:${i ? "#9bb3b8" : "var(--good)"}"></i></div></div></td></tr>`).join("")}</table>`; };
+    document.querySelectorAll("#lane,#w1,#w2,#w3").forEach(el => el.oninput = run); run();
+  }
+  if (p === "lab") $("#run").onclick = async () => { const o = $("#sqlout");
+    try { const r = await api("sql?q=" + encodeURIComponent($("#sql").value));
+      o.innerHTML = `<div class="scroll"><table><tr>${r.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr>${r.rows.map(x => `<tr>${x.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div><p class="sub">${r.rows.length} row(s)</p>`;
+    } catch (err) { note(o, err.message, false); } };
+}
+
+document.querySelectorAll("nav button[data-p]").forEach(b => b.onclick = () => show(b.dataset.p));
+$("#reset").onclick = async () => { if (confirm("Restore the original sample data? Your changes will be lost.")) { await api("reset", {method: "POST", body: {}}); show("overview"); } };
+show(location.hash.slice(1) in pages ? location.hash.slice(1) : "overview");
+</script>
+</body>
+</html>
